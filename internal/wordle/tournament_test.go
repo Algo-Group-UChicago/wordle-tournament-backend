@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"wordle-tournament-backend/internal/common"
 	"wordle-tournament-backend/internal/wordle/corpus"
 )
 
@@ -57,8 +56,8 @@ func TestStart(t *testing.T) {
 	if run.TTL < earliestExpiry || run.TTL > time.Now().Add(10*time.Minute).Unix() {
 		t.Fatalf("expected a ten-minute lifetime, got expiry %d", run.TTL)
 	}
-	if len(run.Games) != common.NumTargetWords {
-		t.Fatalf("got %d games, want %d", len(run.Games), common.NumTargetWords)
+	if len(run.Games) != NumTargetWords {
+		t.Fatalf("got %d games, want %d", len(run.Games), NumTargetWords)
 	}
 	answers := corpus.GetGradingAnswerKey()
 	seen := make(map[string]bool)
@@ -76,11 +75,11 @@ func TestStart(t *testing.T) {
 }
 
 func TestSubmitGuesses(t *testing.T) {
-	run := &Run{Games: make([]Game, common.NumTargetWords)}
+	run := &Run{Games: make([]Game, NumTargetWords)}
 	guesses := make([]string, len(run.Games))
 	for i := range guesses {
 		run.Games[i].Answer = "crane"
-		guesses[i] = common.DummyGuess
+		guesses[i] = DummyGuess
 	}
 	guesses[0], guesses[1] = "crane", "built"
 	run.Games[2].Solved, run.Games[2].NumGuesses = true, 2
@@ -122,9 +121,9 @@ func TestSubmitGuessesValidatesBeforeLookup(t *testing.T) {
 	if _, err := tournament.SubmitGuesses("team", "run", nil); !errors.Is(err, ErrInvalidGuessLength) || store.runID != "" {
 		t.Fatalf("invalid round reached storage or returned the wrong error: %v", err)
 	}
-	guesses := make([]string, common.NumTargetWords)
+	guesses := make([]string, NumTargetWords)
 	for i := range guesses {
-		guesses[i] = common.DummyGuess
+		guesses[i] = DummyGuess
 	}
 	if _, err := tournament.SubmitGuesses("team", "run", guesses); !errors.Is(err, ErrRunNotFound) || store.saved != nil {
 		t.Fatalf("missing run was saved or returned the wrong error: %v", err)
@@ -132,7 +131,7 @@ func TestSubmitGuessesValidatesBeforeLookup(t *testing.T) {
 }
 
 func TestEnd(t *testing.T) {
-	const n = common.NumTargetWords
+	const n = NumTargetWords
 	run := &Run{Games: make([]Game, n)}
 	for i := range run.Games {
 		run.Games[i] = Game{Answer: "about", Solved: true, NumGuesses: 1}

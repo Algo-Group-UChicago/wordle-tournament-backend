@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 
-	"wordle-tournament-backend/internal/common"
 	"wordle-tournament-backend/internal/wordle/corpus"
 )
 
@@ -17,8 +16,6 @@ var (
 
 // TODO: Implement actual team validation logic.
 func ValidateTeamId(teamid string) error {
-	// Placeholder: always returns nil (valid)
-	// In production, this would check against a database or auth service
 	if teamid == "" {
 		return fmt.Errorf("%w: team_id cannot be empty", ErrInvalidTeamId)
 	}
@@ -26,8 +23,8 @@ func ValidateTeamId(teamid string) error {
 }
 
 func ValidateGuesses(guesses []string) error {
-	if len(guesses) != common.NumTargetWords {
-		return fmt.Errorf("%w: expected %d, got %d", ErrInvalidGuessLength, common.NumTargetWords, len(guesses))
+	if len(guesses) != NumTargetWords {
+		return fmt.Errorf("%w: expected %d, got %d", ErrInvalidGuessLength, NumTargetWords, len(guesses))
 	}
 
 	for _, guess := range guesses {
@@ -39,11 +36,11 @@ func ValidateGuesses(guesses []string) error {
 }
 
 func validateGuess(guess string) error {
-	if guess == common.DummyGuess {
+	if guess == DummyGuess {
 		return nil
 	}
 
-	if len(guess) != common.WordLength {
+	if len(guess) != WordLength {
 		return fmt.Errorf("%w: %s", ErrInvalidWordLength, guess)
 	}
 
