@@ -15,7 +15,8 @@ func main() {
 	log.Printf("Starting Wordle Tournament API...")
 	log.Printf("Port: %s", cfg.Port)
 
-	tournament := wordle.NewTournament(&storage.Store{})
+	store := storage.NewStore(cfg.Region, cfg.DynamoDBEndpoint)
+	tournament := wordle.NewTournament(store)
 	srv := server.New(tournament)
 
 	log.Printf("Server listening on :%s", cfg.Port)

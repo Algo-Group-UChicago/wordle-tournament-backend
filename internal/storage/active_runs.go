@@ -74,7 +74,7 @@ func (s *Store) PutDefaultActiveRun(teamID, runID string) error {
 func (s *Store) GetActiveRun(teamID, runID string) (*wordle.Run, error) {
 	ctx := context.Background()
 
-	client := getDynamoClient()
+	client := s.client()
 
 	key, err := attributevalue.MarshalMap(map[string]string{
 		"team_id": teamID,
@@ -110,7 +110,7 @@ func (s *Store) GetActiveRun(teamID, runID string) (*wordle.Run, error) {
 func (s *Store) PutActiveRun(activeRun *wordle.Run) error {
 	ctx := context.Background()
 
-	client := getDynamoClient()
+	client := s.client()
 
 	av, err := attributevalue.MarshalMap(activeRun)
 	if err != nil {
@@ -133,7 +133,7 @@ func (s *Store) PutActiveRun(activeRun *wordle.Run) error {
 func (s *Store) RemoveActiveRun(teamID, runID string) error {
 	ctx := context.Background()
 
-	client := getDynamoClient()
+	client := s.client()
 
 	key, err := attributevalue.MarshalMap(map[string]string{
 		"team_id": teamID,

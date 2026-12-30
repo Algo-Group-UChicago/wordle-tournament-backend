@@ -15,13 +15,15 @@ import (
 
 	server "wordle-tournament-backend/internal"
 	"wordle-tournament-backend/internal/common"
+	"wordle-tournament-backend/internal/config"
 	"wordle-tournament-backend/internal/storage"
 	"wordle-tournament-backend/internal/wordle"
 )
 
 func setupIntegrationTest(t *testing.T) (*httptest.Server, *storage.Store) {
 	t.Helper()
-	store := &storage.Store{}
+	cfg := config.Get()
+	store := storage.NewStore(cfg.Region, cfg.DynamoDBEndpoint)
 	srv := server.New(wordle.NewTournament(store))
 	return httptest.NewServer(srv.Handler()), store
 }
