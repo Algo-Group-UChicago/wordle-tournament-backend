@@ -4,7 +4,6 @@ import "github.com/google/uuid"
 
 // Store persists tournament runs.
 type Store interface {
-	PutDefaultActiveRun(teamID, runID string) error
 	GetActiveRun(teamID, runID string) (*Run, error)
 	PutActiveRun(run *Run) error
 	AppendScore(teamID, runID string, result Result) error
@@ -24,7 +23,7 @@ func NewTournament(store Store) *Tournament {
 // Start creates a run for the team and returns its ID.
 func (t *Tournament) Start(teamID string) (string, error) {
 	runID := uuid.New().String()
-	if err := t.store.PutDefaultActiveRun(teamID, runID); err != nil {
+	if err := t.store.PutActiveRun(newRun(teamID, runID)); err != nil {
 		return "", err
 	}
 	return runID, nil

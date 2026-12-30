@@ -2,11 +2,15 @@ package wordle
 
 import (
 	"errors"
+	"math/rand"
 	"strings"
+	"time"
 
 	"wordle-tournament-backend/internal/common"
 	"wordle-tournament-backend/internal/wordle/corpus"
 )
+
+const ActiveRunTTL = 10 * time.Minute
 
 var ErrRunNotFound = errors.New("run expired or not found")
 
@@ -23,6 +27,32 @@ type Run struct {
 	RunID  string `dynamodbav:"run_id"`
 	Games  []Game `dynamodbav:"games"`
 	TTL    int64  `dynamodbav:"ttl"`
+}
+
+func newRun(teamID, runID string) *Run {
+	answers := corpus.GetGradingAnswerKey()
+	words := make([]string, 0, len(answers))
+	for word := range answers {
+		words = append(words, word)
+	}
+
+	rng := rand.New(rand.NewSource(common.GetSeed()))
+	selected := make(map[string]bool)
+	games := make([]Game, 0, common.NumTargetWords)
+	for len(games) < common.NumTargetWords {
+		answer := words[rng.Intn(len(words))]
+		if !selected[answer] {
+			selected[answer] = true
+			games = append(games, Game{Answer: answer})
+		}
+	}
+
+	return &Run{
+		TeamID: teamID,
+		RunID:  runID,
+		Games:  games,
+		TTL:    time.Now().Add(ActiveRunTTL).Unix(),
+	}
 }
 
 func (r *Run) applyGuesses(guesses []string) []string {

@@ -3,70 +3,15 @@ package storage
 import (
 	"context"
 	"fmt"
-	"math/rand"
-	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 
-	"wordle-tournament-backend/internal/common"
 	"wordle-tournament-backend/internal/wordle"
-	"wordle-tournament-backend/internal/wordle/corpus"
 )
 
-const (
-	activeRunsTableName = "ActiveRuns"
-	ActiveRunTTL        = 10 * time.Minute
-)
-
-// createDefaultGameStates selects unique answers from the corpus.
-func createDefaultGameStates() []wordle.Game {
-	possibleAnswersMap := corpus.GetGradingAnswerKey()
-
-	// Convert map keys to slice for random selection (maps aren't indexable)
-	possibleAnswers := make([]string, 0, len(possibleAnswersMap))
-	for word := range possibleAnswersMap {
-		possibleAnswers = append(possibleAnswers, word)
-	}
-
-	rng := rand.New(rand.NewSource(common.GetSeed()))
-	selected := make(map[string]bool)
-	games := make([]wordle.Game, 0, common.NumTargetWords)
-
-	for len(games) < common.NumTargetWords {
-		idx := rng.Intn(len(possibleAnswers))
-		answer := possibleAnswers[idx]
-
-		if !selected[answer] {
-			selected[answer] = true
-			games = append(games, wordle.Game{
-				Solved:     false,
-				NumGuesses: 0,
-				Answer:     answer,
-			})
-		}
-	}
-
-	return games
-}
-
-// PutDefaultActiveRun creates a new ActiveRuns entry in DynamoDB for the given
-// team_id and run_id. The entry contains a list of games, each with
-// a unique randomly selected answer from the corpus. The item is configured with
-// a TTL that expires after ActiveRunTTL duration.
-//
-// Returns an error if marshaling or writing to DynamoDB fails.
-func (s *Store) PutDefaultActiveRun(teamID, runID string) error {
-	item := wordle.Run{
-		TeamID: teamID,
-		RunID:  runID,
-		Games:  createDefaultGameStates(),
-		TTL:    time.Now().Add(ActiveRunTTL).Unix(),
-	}
-
-	return s.PutActiveRun(&item)
-}
+const activeRunsTableName = "ActiveRuns"
 
 // GetActiveRun queries the ActiveRuns table by team_id and run_id to retrieve
 // a wordle.Run. If the item is found, returns a pointer to the item and nil error.

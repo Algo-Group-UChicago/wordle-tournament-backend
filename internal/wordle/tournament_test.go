@@ -4,25 +4,21 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
 	"wordle-tournament-backend/internal/common"
+	"wordle-tournament-backend/internal/wordle/corpus"
 )
 
 type testStore struct {
 	teamID, runID       string
-	createErr           error
 	run, saved          *Run
 	getErr, putErr      error
 	result              Result
 	writes              []string
 	scoreErr, removeErr error
-}
-
-func (s *testStore) PutDefaultActiveRun(teamID, runID string) error {
-	s.teamID, s.runID = teamID, runID
-	return s.createErr
 }
 
 func (s *testStore) GetActiveRun(teamID, runID string) (*Run, error) {
@@ -49,16 +45,32 @@ func (s *testStore) RemoveActiveRun(teamID, runID string) error {
 func TestStart(t *testing.T) {
 	store := &testStore{}
 	tournament := NewTournament(store)
+	earliestExpiry := time.Now().Add(10 * time.Minute).Unix()
 	id, err := tournament.Start("team")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if uuid.Validate(id) != nil || store.teamID != "team" || store.runID != id {
-		t.Fatalf("returned %q, stored team %q and run %q", id, store.teamID, store.runID)
+	run := store.saved
+	if uuid.Validate(id) != nil || run == nil || run.TeamID != "team" || run.RunID != id {
+		t.Fatalf("expected the returned run %q to be stored for team", id)
+	}
+	if run.TTL < earliestExpiry || run.TTL > time.Now().Add(10*time.Minute).Unix() {
+		t.Fatalf("expected a ten-minute lifetime, got expiry %d", run.TTL)
+	}
+	if len(run.Games) != common.NumTargetWords {
+		t.Fatalf("got %d games, want %d", len(run.Games), common.NumTargetWords)
+	}
+	answers := corpus.GetGradingAnswerKey()
+	seen := make(map[string]bool)
+	for _, game := range run.Games {
+		if _, ok := answers[game.Answer]; !ok || seen[game.Answer] || game.Solved || game.NumGuesses != 0 {
+			t.Fatalf("invalid initial game: %+v", game)
+		}
+		seen[game.Answer] = true
 	}
 
-	store.createErr = errors.New("write failed")
-	if id, err := tournament.Start("team"); id != "" || !errors.Is(err, store.createErr) {
+	store.putErr = errors.New("write failed")
+	if id, err := tournament.Start("team"); id != "" || !errors.Is(err, store.putErr) {
 		t.Fatalf("failed start returned %q, %v", id, err)
 	}
 }
