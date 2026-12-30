@@ -10,13 +10,13 @@ import (
 )
 
 func main() {
-	cfg := config.Get()
+	cfg := config.Load()
 
 	log.Printf("Starting Wordle Tournament API...")
 	log.Printf("Port: %s", cfg.Port)
 
 	store := storage.NewStore(cfg.Region, cfg.DynamoDBEndpoint)
-	tournament := wordle.NewTournament(store)
+	tournament := wordle.NewTournament(store, cfg.RandomSeed)
 	srv := server.New(tournament)
 
 	log.Printf("Server listening on :%s", cfg.Port)

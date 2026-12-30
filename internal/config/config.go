@@ -2,35 +2,27 @@ package config
 
 import (
 	"os"
-	"sync"
+	"strconv"
 )
 
 type Config struct {
 	Port             string
 	Region           string
 	DynamoDBEndpoint string
-	RandomSeed       string
+	RandomSeed       *int64
 }
 
-var (
-	cfg  Config
-	once sync.Once
-)
-
-// Get returns the application configuration, loading it from environment
-// variables on the first call. Subsequent calls return the same cached config.
-func Get() Config {
-	once.Do(initializeConfig)
-	return cfg
-}
-
-func initializeConfig() {
-	cfg = Config{
+// Load reads the application's configuration from the environment.
+func Load() Config {
+	cfg := Config{
 		Port:             getEnv("PORT", "8080"),
 		Region:           getEnv("AWS_REGION", "us-east-1"),
-		DynamoDBEndpoint: getEnv("DYNAMODB_ENDPOINT", ""),
-		RandomSeed:       getEnv("RANDOM_SEED", ""),
+		DynamoDBEndpoint: os.Getenv("DYNAMODB_ENDPOINT"),
 	}
+	if seed, err := strconv.ParseInt(os.Getenv("RANDOM_SEED"), 10, 64); err == nil {
+		cfg.RandomSeed = &seed
+	}
+	return cfg
 }
 
 func getEnv(key, defaultValue string) string {
