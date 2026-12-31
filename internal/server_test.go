@@ -9,7 +9,7 @@ import (
 
 func TestPostOnlyRoutes(t *testing.T) {
 	handler := New(nil).Handler()
-	for _, path := range []string{"/api/start"} {
+	for _, path := range []string{"/api/start", "/api/guesses"} {
 		t.Run(path, func(t *testing.T) {
 			w := httptest.NewRecorder()
 			handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))

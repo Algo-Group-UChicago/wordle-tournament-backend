@@ -5,6 +5,8 @@ import "github.com/google/uuid"
 // Store persists tournament runs.
 type Store interface {
 	PutDefaultActiveRun(teamID, runID string) error
+	GetActiveRun(teamID, runID string) (*Run, error)
+	PutActiveRun(run *Run) error
 }
 
 // Tournament coordinates Wordle runs across teams.
@@ -24,4 +26,22 @@ func (t *Tournament) Start(teamID string) (string, error) {
 		return "", err
 	}
 	return runID, nil
+}
+
+// SubmitGuesses validates a round and saves the updated games before returning hints.
+func (t *Tournament) SubmitGuesses(teamID, runID string, guesses []string) ([]string, error) {
+	if err := ValidateGuesses(guesses); err != nil {
+		return nil, err
+	}
+
+	run, err := t.store.GetActiveRun(teamID, runID)
+	if err != nil {
+		return nil, err
+	}
+
+	hints := run.applyGuesses(guesses)
+	if err := t.store.PutActiveRun(run); err != nil {
+		return nil, err
+	}
+	return hints, nil
 }

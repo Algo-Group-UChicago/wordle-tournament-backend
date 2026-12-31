@@ -11,6 +11,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 
 	"wordle-tournament-backend/internal/common"
+	"wordle-tournament-backend/internal/wordle"
 	"wordle-tournament-backend/internal/wordle/corpus"
 )
 
@@ -19,24 +20,11 @@ const (
 	ActiveRunTTL        = 10 * time.Minute
 )
 
-// GameState represents a single Wordle game within a run.
-type GameState struct {
-	Solved     bool   `json:"solved" dynamodbav:"solved"`
-	NumGuesses int    `json:"num_guesses" dynamodbav:"num_guesses"`
-	Answer     string `json:"answer" dynamodbav:"answer"`
-}
+// The end handler still uses GameState until it moves to Tournament.End.
+type GameState = wordle.Game
 
-// ActiveRunItem maps (team_id, run_id) to a list of GameState entries with TTL.
-type ActiveRunItem struct {
-	TeamID string      `dynamodbav:"team_id"`
-	RunID  string      `dynamodbav:"run_id"`
-	Games  []GameState `dynamodbav:"games"`
-	TTL    int64       `dynamodbav:"ttl"`
-}
-
-// createDefaultGames returns a slice of GameState entries, each containing
-// a unique randomly selected answer from the corpus.
-func createDefaultGameStates() []GameState {
+// createDefaultGameStates selects unique answers from the corpus.
+func createDefaultGameStates() []wordle.Game {
 	possibleAnswersMap := corpus.GetGradingAnswerKey()
 
 	// Convert map keys to slice for random selection (maps aren't indexable)
@@ -47,7 +35,7 @@ func createDefaultGameStates() []GameState {
 
 	rng := rand.New(rand.NewSource(common.GetSeed()))
 	selected := make(map[string]bool)
-	games := make([]GameState, 0, common.NumTargetWords)
+	games := make([]wordle.Game, 0, common.NumTargetWords)
 
 	for len(games) < common.NumTargetWords {
 		idx := rng.Intn(len(possibleAnswers))
@@ -55,7 +43,7 @@ func createDefaultGameStates() []GameState {
 
 		if !selected[answer] {
 			selected[answer] = true
-			games = append(games, GameState{
+			games = append(games, wordle.Game{
 				Solved:     false,
 				NumGuesses: 0,
 				Answer:     answer,
@@ -67,26 +55,30 @@ func createDefaultGameStates() []GameState {
 }
 
 // PutDefaultActiveRun creates a new ActiveRuns entry in DynamoDB for the given
-// team_id and run_id. The entry contains a list of GameState entries, each with
+// team_id and run_id. The entry contains a list of games, each with
 // a unique randomly selected answer from the corpus. The item is configured with
 // a TTL that expires after ActiveRunTTL duration.
 //
 // Returns an error if marshaling or writing to DynamoDB fails.
 func (s *Store) PutDefaultActiveRun(teamID, runID string) error {
-	item := ActiveRunItem{
+	item := wordle.Run{
 		TeamID: teamID,
 		RunID:  runID,
 		Games:  createDefaultGameStates(),
 		TTL:    time.Now().Add(ActiveRunTTL).Unix(),
 	}
 
-	return PutActiveRun(&item)
+	return s.PutActiveRun(&item)
+}
+
+func (s *Store) GetActiveRun(teamID, runID string) (*wordle.Run, error) {
+	return GetActiveRun(teamID, runID)
 }
 
 // GetActiveRun queries the ActiveRuns table by team_id and run_id to retrieve
-// an ActiveRunItem. If the item is found, returns a pointer to the item and nil error.
+// a wordle.Run. If the item is found, returns a pointer to the item and nil error.
 // If the item is not found in the database, returns a nil pointer and an error.
-func GetActiveRun(teamID, runID string) (*ActiveRunItem, error) {
+func GetActiveRun(teamID, runID string) (*wordle.Run, error) {
 	ctx := context.Background()
 
 	client := getDynamoClient()
@@ -108,10 +100,10 @@ func GetActiveRun(teamID, runID string) (*ActiveRunItem, error) {
 	}
 
 	if result.Item == nil {
-		return nil, fmt.Errorf("run expired or not found for team_id=%s, run_id=%s", teamID, runID)
+		return nil, fmt.Errorf("%w for team_id=%s, run_id=%s", wordle.ErrRunNotFound, teamID, runID)
 	}
 
-	var item ActiveRunItem
+	var item wordle.Run
 	if err := attributevalue.UnmarshalMap(result.Item, &item); err != nil {
 		return nil, fmt.Errorf("unmarshal ActiveRuns item: %w", err)
 	}
@@ -119,10 +111,10 @@ func GetActiveRun(teamID, runID string) (*ActiveRunItem, error) {
 	return &item, nil
 }
 
-// PutActiveRun writes the provided ActiveRunItem to the ActiveRuns table in DynamoDB.
+// PutActiveRun writes the provided wordle.Run to the ActiveRuns table in DynamoDB.
 // It uses PutItem which will overwrite the entire item if it already exists, or create
 // it if it doesn't. Returns an error if marshaling or writing to DynamoDB fails.
-func PutActiveRun(activeRun *ActiveRunItem) error {
+func (s *Store) PutActiveRun(activeRun *wordle.Run) error {
 	ctx := context.Background()
 
 	client := getDynamoClient()

@@ -10,6 +10,7 @@ import (
 
 var (
 	ErrInvalidGuessLength = errors.New("invalid number of guesses")
+	ErrWordNotInCorpus    = errors.New("word not in corpus")
 	ErrInvalidWordLength  = errors.New("word must be exactly 5 characters")
 	ErrInvalidTeamId      = errors.New("invalid team_id")
 )
@@ -47,7 +48,7 @@ func validateGuess(guess string) error {
 	}
 
 	if !corpus.IsValidWord(guess) {
-		return fmt.Errorf("word not in corpus: %s", guess)
+		return fmt.Errorf("%w: %s", ErrWordNotInCorpus, guess)
 	}
 
 	return nil
