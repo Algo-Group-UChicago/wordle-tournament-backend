@@ -2,8 +2,8 @@ package main
 
 import (
 	"log"
+	server "wordle-tournament-backend/internal"
 	"wordle-tournament-backend/internal/config"
-	"wordle-tournament-backend/internal/server"
 )
 
 func main() {
