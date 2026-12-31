@@ -22,9 +22,9 @@ import (
 
 func setupIntegrationTest(t *testing.T) (*httptest.Server, *storage.Store) {
 	t.Helper()
-	cfg := config.Get()
+	cfg := config.Load()
 	store := storage.NewStore(cfg.Region, cfg.DynamoDBEndpoint)
-	srv := server.New(wordle.NewTournament(store))
+	srv := server.New(wordle.NewTournament(store, cfg.RandomSeed))
 	return httptest.NewServer(srv.Handler()), store
 }
 

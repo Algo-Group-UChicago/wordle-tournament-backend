@@ -29,14 +29,18 @@ type Run struct {
 	TTL    int64  `dynamodbav:"ttl"`
 }
 
-func newRun(teamID, runID string) *Run {
+func newRun(teamID, runID string, randomSeed *int64) *Run {
 	answers := corpus.GetGradingAnswerKey()
 	words := make([]string, 0, len(answers))
 	for word := range answers {
 		words = append(words, word)
 	}
 
-	rng := rand.New(rand.NewSource(common.GetSeed()))
+	seed := time.Now().UnixNano()
+	if randomSeed != nil {
+		seed = *randomSeed
+	}
+	rng := rand.New(rand.NewSource(seed))
 	selected := make(map[string]bool)
 	games := make([]Game, 0, common.NumTargetWords)
 	for len(games) < common.NumTargetWords {

@@ -44,7 +44,7 @@ func (s *testStore) RemoveActiveRun(teamID, runID string) error {
 
 func TestStart(t *testing.T) {
 	store := &testStore{}
-	tournament := NewTournament(store)
+	tournament := NewTournament(store, nil)
 	earliestExpiry := time.Now().Add(10 * time.Minute).Unix()
 	id, err := tournament.Start("team")
 	if err != nil {
@@ -86,7 +86,7 @@ func TestSubmitGuesses(t *testing.T) {
 	run.Games[2].Solved, run.Games[2].NumGuesses = true, 2
 
 	store := &testStore{run: run}
-	tournament := NewTournament(store)
+	tournament := NewTournament(store, nil)
 	hints, err := tournament.SubmitGuesses("team", "run", guesses)
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestSubmitGuesses(t *testing.T) {
 
 func TestSubmitGuessesValidatesBeforeLookup(t *testing.T) {
 	store := &testStore{getErr: ErrRunNotFound}
-	tournament := NewTournament(store)
+	tournament := NewTournament(store, nil)
 	if _, err := tournament.SubmitGuesses("team", "run", nil); !errors.Is(err, ErrInvalidGuessLength) || store.runID != "" {
 		t.Fatalf("invalid round reached storage or returned the wrong error: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestEnd(t *testing.T) {
 	}
 	run.Games[0] = Game{Answer: "other", Solved: true, NumGuesses: 3}
 	store := &testStore{run: run}
-	got, err := NewTournament(store).End("team", "run")
+	got, err := NewTournament(store, nil).End("team", "run")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestEndStopsOnStorageError(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.store.run = &Run{Games: []Game{{Solved: false}}}
-			_, err := NewTournament(&tc.store).End("team", "run")
+			_, err := NewTournament(&tc.store, nil).End("team", "run")
 			if !errors.Is(err, failure) || !slices.Equal(tc.store.writes, tc.writes) {
 				t.Fatalf("got writes %v and error %v", tc.store.writes, err)
 			}

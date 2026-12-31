@@ -12,18 +12,20 @@ type Store interface {
 
 // Tournament coordinates Wordle runs across teams.
 type Tournament struct {
-	store Store
+	store      Store
+	randomSeed *int64
 }
 
-// NewTournament creates a tournament backed by store.
-func NewTournament(store Store) *Tournament {
-	return &Tournament{store: store}
+// NewTournament uses a fresh time-based seed for each run when randomSeed is nil.
+func NewTournament(store Store, randomSeed *int64) *Tournament {
+	return &Tournament{store: store, randomSeed: randomSeed}
 }
 
 // Start creates a run for the team and returns its ID.
 func (t *Tournament) Start(teamID string) (string, error) {
 	runID := uuid.New().String()
-	if err := t.store.PutActiveRun(newRun(teamID, runID)); err != nil {
+	run := newRun(teamID, runID, t.randomSeed)
+	if err := t.store.PutActiveRun(run); err != nil {
 		return "", err
 	}
 	return runID, nil
