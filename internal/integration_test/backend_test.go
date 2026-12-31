@@ -105,7 +105,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 	}
 
 	// Step 4: Submit all perfect guesses via POST /api/guesses
-	guessesReq := handlers.GuessesRequest{
+	guessesReq := server.GuessesRequest{
 		TeamId:  teamID,
 		RunId:   runID,
 		Guesses: guesses,
@@ -127,7 +127,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 		t.Fatalf("Expected status 200 OK, got %d. Response body: %s", guessesResp.StatusCode, string(bodyBytes))
 	}
 
-	var guessesResponse handlers.GuessesResponse
+	var guessesResponse server.GuessesResponse
 	if err := json.NewDecoder(guessesResp.Body).Decode(&guessesResponse); err != nil {
 		t.Fatalf("Failed to decode guesses response: %v", err)
 	}
@@ -290,7 +290,7 @@ func TestIntegrationEndBeforeAllSolved(t *testing.T) {
 		guesses[i] = common.DummyGuess
 	}
 
-	guessesReq := handlers.GuessesRequest{
+	guessesReq := server.GuessesRequest{
 		TeamId:  teamID,
 		RunId:   runID,
 		Guesses: guesses,
@@ -418,7 +418,7 @@ func TestIntegrationEndCalledTwice(t *testing.T) {
 	}
 
 	// Step 3: Submit all perfect guesses via POST /api/guesses to solve all games
-	guessesReq := handlers.GuessesRequest{
+	guessesReq := server.GuessesRequest{
 		TeamId:  teamID,
 		RunId:   runID,
 		Guesses: guesses,
@@ -524,7 +524,7 @@ func TestIntegrationGuessesAfterEnd(t *testing.T) {
 	}
 
 	// Step 3: Submit all perfect guesses via POST /api/guesses to solve all games
-	guessesReq := handlers.GuessesRequest{
+	guessesReq := server.GuessesRequest{
 		TeamId:  teamID,
 		RunId:   runID,
 		Guesses: guesses,
@@ -620,7 +620,7 @@ func TestIntegrationGuessesArrayLengthMismatch(t *testing.T) {
 		guesses[i] = "crane"
 	}
 
-	guessesReq := handlers.GuessesRequest{
+	guessesReq := server.GuessesRequest{
 		TeamId:  teamID,
 		RunId:   runID,
 		Guesses: guesses,
@@ -693,7 +693,7 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 		guesses[i] = common.DummyGuess
 	}
 
-	guessesReq := handlers.GuessesRequest{
+	guessesReq := server.GuessesRequest{
 		TeamId:  teamID,
 		RunId:   runID,
 		Guesses: guesses,
