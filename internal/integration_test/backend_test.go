@@ -17,10 +17,11 @@ import (
 	"wordle-tournament-backend/internal/common"
 	"wordle-tournament-backend/internal/handlers"
 	"wordle-tournament-backend/internal/storage"
+	"wordle-tournament-backend/internal/wordle"
 )
 
 func setupIntegrationTest(t *testing.T) *httptest.Server {
-	srv := server.New()
+	srv := server.New(wordle.NewTournament(&storage.Store{}))
 	ts := httptest.NewServer(srv.Handler())
 	return ts
 }
@@ -45,7 +46,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 	client := &http.Client{}
 
 	// Step 1: Start a new run
-	startReq := handlers.StartRequest{TeamID: teamID}
+	startReq := server.StartRequest{TeamID: teamID}
 	startBody, err := json.Marshal(startReq)
 	if err != nil {
 		t.Fatalf("Failed to marshal start request: %v", err)
@@ -62,7 +63,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 		t.Fatalf("Expected status 201 Created, got %d. Response body: %s", startResp.StatusCode, string(bodyBytes))
 	}
 
-	var startResponse handlers.StartResponse
+	var startResponse server.StartResponse
 	if err := json.NewDecoder(startResp.Body).Decode(&startResponse); err != nil {
 		t.Fatalf("Failed to decode start response: %v", err)
 	}
@@ -263,7 +264,7 @@ func TestIntegrationEndBeforeAllSolved(t *testing.T) {
 	client := &http.Client{}
 
 	// Step 1: Start a new run
-	startReq := handlers.StartRequest{TeamID: teamID}
+	startReq := server.StartRequest{TeamID: teamID}
 	startBody, err := json.Marshal(startReq)
 	if err != nil {
 		t.Fatalf("Failed to marshal start request: %v", err)
@@ -275,7 +276,7 @@ func TestIntegrationEndBeforeAllSolved(t *testing.T) {
 	}
 	defer startResp.Body.Close()
 
-	var startResponse handlers.StartResponse
+	var startResponse server.StartResponse
 	if err := json.NewDecoder(startResp.Body).Decode(&startResponse); err != nil {
 		t.Fatalf("Failed to decode start response: %v", err)
 	}
@@ -386,7 +387,7 @@ func TestIntegrationEndCalledTwice(t *testing.T) {
 	client := &http.Client{}
 
 	// Step 1: Start a new run
-	startReq := handlers.StartRequest{TeamID: teamID}
+	startReq := server.StartRequest{TeamID: teamID}
 	startBody, err := json.Marshal(startReq)
 	if err != nil {
 		t.Fatalf("Failed to marshal start request: %v", err)
@@ -398,7 +399,7 @@ func TestIntegrationEndCalledTwice(t *testing.T) {
 	}
 	defer startResp.Body.Close()
 
-	var startResponse handlers.StartResponse
+	var startResponse server.StartResponse
 	if err := json.NewDecoder(startResp.Body).Decode(&startResponse); err != nil {
 		t.Fatalf("Failed to decode start response: %v", err)
 	}
@@ -492,7 +493,7 @@ func TestIntegrationGuessesAfterEnd(t *testing.T) {
 	client := &http.Client{}
 
 	// Step 1: Start a new run
-	startReq := handlers.StartRequest{TeamID: teamID}
+	startReq := server.StartRequest{TeamID: teamID}
 	startBody, err := json.Marshal(startReq)
 	if err != nil {
 		t.Fatalf("Failed to marshal start request: %v", err)
@@ -504,7 +505,7 @@ func TestIntegrationGuessesAfterEnd(t *testing.T) {
 	}
 	defer startResp.Body.Close()
 
-	var startResponse handlers.StartResponse
+	var startResponse server.StartResponse
 	if err := json.NewDecoder(startResp.Body).Decode(&startResponse); err != nil {
 		t.Fatalf("Failed to decode start response: %v", err)
 	}
@@ -594,7 +595,7 @@ func TestIntegrationGuessesArrayLengthMismatch(t *testing.T) {
 	client := &http.Client{}
 
 	// Step 1: Start a new run
-	startReq := handlers.StartRequest{TeamID: teamID}
+	startReq := server.StartRequest{TeamID: teamID}
 	startBody, err := json.Marshal(startReq)
 	if err != nil {
 		t.Fatalf("Failed to marshal start request: %v", err)
@@ -606,7 +607,7 @@ func TestIntegrationGuessesArrayLengthMismatch(t *testing.T) {
 	}
 	defer startResp.Body.Close()
 
-	var startResponse handlers.StartResponse
+	var startResponse server.StartResponse
 	if err := json.NewDecoder(startResp.Body).Decode(&startResponse); err != nil {
 		t.Fatalf("Failed to decode start response: %v", err)
 	}
@@ -661,7 +662,7 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 	client := &http.Client{}
 
 	// Step 1: Start a new run
-	startReq := handlers.StartRequest{TeamID: teamID}
+	startReq := server.StartRequest{TeamID: teamID}
 	startBody, _ := json.Marshal(startReq)
 	startResp, err := client.Post(ts.URL+"/api/start", "application/json", bytes.NewBuffer(startBody))
 	if err != nil {
@@ -669,7 +670,7 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 	}
 	defer startResp.Body.Close()
 
-	var startResponse handlers.StartResponse
+	var startResponse server.StartResponse
 	json.NewDecoder(startResp.Body).Decode(&startResponse)
 	runID := startResponse.RunID
 

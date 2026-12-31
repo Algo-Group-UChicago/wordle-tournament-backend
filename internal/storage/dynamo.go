@@ -12,6 +12,9 @@ import (
 	"wordle-tournament-backend/internal/config"
 )
 
+// Store persists tournament data using the shared DynamoDB client.
+type Store struct{}
+
 var (
 	dynamoOnce   sync.Once
 	dynamoClient *dynamodb.Client

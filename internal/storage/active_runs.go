@@ -72,7 +72,7 @@ func createDefaultGameStates() []GameState {
 // a TTL that expires after ActiveRunTTL duration.
 //
 // Returns an error if marshaling or writing to DynamoDB fails.
-func PutDefaultActiveRun(teamID, runID string) error {
+func (s *Store) PutDefaultActiveRun(teamID, runID string) error {
 	item := ActiveRunItem{
 		TeamID: teamID,
 		RunID:  runID,
