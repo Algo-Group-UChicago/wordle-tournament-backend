@@ -66,7 +66,7 @@ func (s *Store) AppendScore(teamID, runID string, result wordle.Result) error {
 func (s *Store) GetScore(teamID string) (*ScoreItem, error) {
 	ctx := context.Background()
 
-	client := getDynamoClient()
+	client := s.client()
 
 	key, err := attributevalue.MarshalMap(map[string]string{
 		"team_id": teamID,
@@ -101,7 +101,7 @@ func (s *Store) GetScore(teamID string) (*ScoreItem, error) {
 func (s *Store) putScore(score *ScoreItem) error {
 	ctx := context.Background()
 
-	client := getDynamoClient()
+	client := s.client()
 
 	av, err := attributevalue.MarshalMap(score)
 	if err != nil {
