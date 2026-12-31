@@ -15,15 +15,15 @@ import (
 
 	server "wordle-tournament-backend/internal"
 	"wordle-tournament-backend/internal/common"
-	"wordle-tournament-backend/internal/handlers"
 	"wordle-tournament-backend/internal/storage"
 	"wordle-tournament-backend/internal/wordle"
 )
 
-func setupIntegrationTest(t *testing.T) *httptest.Server {
-	srv := server.New(wordle.NewTournament(&storage.Store{}))
-	ts := httptest.NewServer(srv.Handler())
-	return ts
+func setupIntegrationTest(t *testing.T) (*httptest.Server, *storage.Store) {
+	t.Helper()
+	store := &storage.Store{}
+	srv := server.New(wordle.NewTournament(store))
+	return httptest.NewServer(srv.Handler()), store
 }
 
 // TestIntegrationInstantSolve tests the complete flow of starting a run and solving all games
@@ -39,7 +39,7 @@ func setupIntegrationTest(t *testing.T) *httptest.Server {
 //  8. Verifies the correct entry is created in Scores database
 //  9. Verifies the ActiveRun entry has been removed
 func TestIntegrationInstantSolve(t *testing.T) {
-	ts := setupIntegrationTest(t)
+	ts, store := setupIntegrationTest(t)
 	defer ts.Close()
 
 	teamID := "TEST_TEAM"
@@ -76,7 +76,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 	t.Logf("Created run with ID: %s", runID)
 
 	// Step 2: Verify the run was created with correct number of games
-	activeRun, err := storage.GetActiveRun(teamID, runID)
+	activeRun, err := store.GetActiveRun(teamID, runID)
 	if err != nil {
 		t.Fatalf("Failed to get active run: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 	}
 
 	// Step 6: Verify all games are now marked as solved with NumGuesses = 1
-	activeRunAfter, err := storage.GetActiveRun(teamID, runID)
+	activeRunAfter, err := store.GetActiveRun(teamID, runID)
 	if err != nil {
 		t.Fatalf("Failed to get active run after guesses: %v", err)
 	}
@@ -169,7 +169,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 	}
 
 	// Step 7: Call POST /api/end to complete the run
-	endReq := handlers.EndRequest{
+	endReq := server.EndRequest{
 		TeamID: teamID,
 		RunID:  runID,
 	}
@@ -189,7 +189,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 		t.Fatalf("Expected status 200 OK, got %d. Response body: %s", endResp.StatusCode, string(bodyBytes))
 	}
 
-	var endResponse handlers.EndResponse
+	var endResponse server.EndResponse
 	if err := json.NewDecoder(endResp.Body).Decode(&endResponse); err != nil {
 		t.Fatalf("Failed to decode end response: %v", err)
 	}
@@ -206,7 +206,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 	}
 
 	// Step 8: Verify the correct entry is created in Scores database
-	scoreItem, err := storage.GetScore(teamID)
+	scoreItem, err := store.GetScore(teamID)
 	if err != nil {
 		t.Fatalf("Failed to get score: %v", err)
 	}
@@ -238,7 +238,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 	}
 
 	// Step 9: Verify the ActiveRun entry has been removed
-	_, err = storage.GetActiveRun(teamID, runID)
+	_, err = store.GetActiveRun(teamID, runID)
 	if err == nil {
 		t.Fatal("ActiveRun should have been removed after calling /api/end")
 	}
@@ -257,7 +257,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 //  4. Verifies the response indicates not all games are solved with 0.0 for score and averageGuesses
 //  5. Verifies a CompletedRun entry is created in Scores database with Solved=false and nil Score/AverageGuesses
 func TestIntegrationEndBeforeAllSolved(t *testing.T) {
-	ts := setupIntegrationTest(t)
+	ts, store := setupIntegrationTest(t)
 	defer ts.Close()
 
 	teamID := "TEST_TEAM_END_BEFORE_SOLVED"
@@ -308,7 +308,7 @@ func TestIntegrationEndBeforeAllSolved(t *testing.T) {
 	defer guessesResp.Body.Close()
 
 	// Step 3: Call POST /api/end to complete the run
-	endReq := handlers.EndRequest{
+	endReq := server.EndRequest{
 		TeamID: teamID,
 		RunID:  runID,
 	}
@@ -329,7 +329,7 @@ func TestIntegrationEndBeforeAllSolved(t *testing.T) {
 		t.Fatalf("Expected status 200 OK, got %d. Response body: %s", endResp.StatusCode, string(bodyBytes))
 	}
 
-	var endResponse handlers.EndResponse
+	var endResponse server.EndResponse
 	if err := json.NewDecoder(endResp.Body).Decode(&endResponse); err != nil {
 		t.Fatalf("Failed to decode end response: %v", err)
 	}
@@ -346,7 +346,7 @@ func TestIntegrationEndBeforeAllSolved(t *testing.T) {
 	}
 
 	// Step 5: Verify a CompletedRun entry is created in Scores database with Solved=false and nil Score/AverageGuesses
-	scoreItem, err := storage.GetScore(teamID)
+	scoreItem, err := store.GetScore(teamID)
 	if err != nil {
 		t.Fatalf("Failed to get score: %v", err)
 	}
@@ -380,7 +380,7 @@ func TestIntegrationEndBeforeAllSolved(t *testing.T) {
 //  6. Calls POST /api/end the second time with the same team_id and run_id
 //  7. Verifies the second call fails with 400 Bad Request since the ActiveRun no longer exists
 func TestIntegrationEndCalledTwice(t *testing.T) {
-	ts := setupIntegrationTest(t)
+	ts, store := setupIntegrationTest(t)
 	defer ts.Close()
 
 	teamID := "TEST_TEAM_END_TWICE"
@@ -407,7 +407,7 @@ func TestIntegrationEndCalledTwice(t *testing.T) {
 	runID := startResponse.RunID
 
 	// Step 2: Build guesses array using the actual answers from each game
-	activeRun, err := storage.GetActiveRun(teamID, runID)
+	activeRun, err := store.GetActiveRun(teamID, runID)
 	if err != nil {
 		t.Fatalf("Failed to get active run: %v", err)
 	}
@@ -436,7 +436,7 @@ func TestIntegrationEndCalledTwice(t *testing.T) {
 	defer guessesResp.Body.Close()
 
 	// Step 4: Call POST /api/end the first time (should succeed)
-	endReq := handlers.EndRequest{
+	endReq := server.EndRequest{
 		TeamID: teamID,
 		RunID:  runID,
 	}
@@ -486,7 +486,7 @@ func TestIntegrationEndCalledTwice(t *testing.T) {
 //  6. Attempts to call POST /api/guesses again with the same run_id
 //  7. Verifies the second /api/guesses call fails with 400 Bad Request since the ActiveRun no longer exists
 func TestIntegrationGuessesAfterEnd(t *testing.T) {
-	ts := setupIntegrationTest(t)
+	ts, store := setupIntegrationTest(t)
 	defer ts.Close()
 
 	teamID := "TEST_TEAM_GUESSES_AFTER_END"
@@ -513,7 +513,7 @@ func TestIntegrationGuessesAfterEnd(t *testing.T) {
 	runID := startResponse.RunID
 
 	// Step 2: Build guesses array using the actual answers from each game
-	activeRun, err := storage.GetActiveRun(teamID, runID)
+	activeRun, err := store.GetActiveRun(teamID, runID)
 	if err != nil {
 		t.Fatalf("Failed to get active run: %v", err)
 	}
@@ -542,7 +542,7 @@ func TestIntegrationGuessesAfterEnd(t *testing.T) {
 	defer guessesResp.Body.Close()
 
 	// Step 4: Call POST /api/end to complete the run
-	endReq := handlers.EndRequest{
+	endReq := server.EndRequest{
 		TeamID: teamID,
 		RunID:  runID,
 	}
@@ -588,7 +588,7 @@ func TestIntegrationGuessesAfterEnd(t *testing.T) {
 //  2. Attempts to submit guesses array with wrong length (too few guesses) via POST /api/guesses
 //  3. Verifies the call fails with 400 Bad Request
 func TestIntegrationGuessesArrayLengthMismatch(t *testing.T) {
-	ts := setupIntegrationTest(t)
+	ts, _ := setupIntegrationTest(t)
 	defer ts.Close()
 
 	teamID := "TEST_TEAM_GUESSES_LENGTH"
@@ -655,7 +655,7 @@ func TestIntegrationGuessesArrayLengthMismatch(t *testing.T) {
 //  7. Verifies the correct entry is created in Scores database
 //  8. Verifies the ActiveRun entry has been removed
 func TestIntegrationMultipleGuessRounds(t *testing.T) {
-	ts := setupIntegrationTest(t)
+	ts, store := setupIntegrationTest(t)
 	defer ts.Close()
 
 	teamID := "TEST_TEAM_MULTIPLE"
@@ -675,7 +675,7 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 	runID := startResponse.RunID
 
 	// Get the active run to access game answers
-	activeRun, err := storage.GetActiveRun(teamID, runID)
+	activeRun, err := store.GetActiveRun(teamID, runID)
 	if err != nil {
 		t.Fatalf("Failed to get active run: %v", err)
 	}
@@ -707,7 +707,7 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 	defer guessesResp.Body.Close()
 
 	// Verify NumGuesses incremented for first 3 games
-	activeRunAfter1, err := storage.GetActiveRun(teamID, runID)
+	activeRunAfter1, err := store.GetActiveRun(teamID, runID)
 	if err != nil {
 		t.Fatalf("Failed to get active run: %v", err)
 	}
@@ -734,7 +734,7 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 	}
 	defer guessesResp.Body.Close()
 
-	activeRunAfter2, err := storage.GetActiveRun(teamID, runID)
+	activeRunAfter2, err := store.GetActiveRun(teamID, runID)
 	if err != nil {
 		t.Fatalf("Failed to get active run: %v", err)
 	}
@@ -772,7 +772,7 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 	}
 	defer guessesResp.Body.Close()
 
-	activeRunAfter3, err := storage.GetActiveRun(teamID, runID)
+	activeRunAfter3, err := store.GetActiveRun(teamID, runID)
 	if err != nil {
 		t.Fatalf("Failed to get active run: %v", err)
 	}
@@ -808,7 +808,7 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 	}
 	defer guessesResp.Body.Close()
 
-	activeRunAfter4, err := storage.GetActiveRun(teamID, runID)
+	activeRunAfter4, err := store.GetActiveRun(teamID, runID)
 	if err != nil {
 		t.Fatalf("Failed to get active run: %v", err)
 	}
@@ -829,7 +829,7 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 	}
 
 	// Step 6: Call POST /api/end once at the end to complete the run (all games are now solved)
-	endReq := handlers.EndRequest{
+	endReq := server.EndRequest{
 		TeamID: teamID,
 		RunID:  runID,
 	}
@@ -849,7 +849,7 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 		t.Fatalf("Expected status 200 OK, got %d. Response body: %s", endResp.StatusCode, string(bodyBytes))
 	}
 
-	var endResponse handlers.EndResponse
+	var endResponse server.EndResponse
 	if err := json.NewDecoder(endResp.Body).Decode(&endResponse); err != nil {
 		t.Fatalf("Failed to decode end response: %v", err)
 	}
@@ -866,7 +866,7 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 	}
 
 	// Step 7: Verify the correct entry is created in Scores database
-	scoreItem, err := storage.GetScore(teamID)
+	scoreItem, err := store.GetScore(teamID)
 	if err != nil {
 		t.Fatalf("Failed to get score: %v", err)
 	}
@@ -898,7 +898,7 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 	}
 
 	// Step 8: Verify the ActiveRun entry has been removed
-	_, err = storage.GetActiveRun(teamID, runID)
+	_, err = store.GetActiveRun(teamID, runID)
 	if err == nil {
 		t.Fatal("ActiveRun should have been removed after calling /api/end")
 	}

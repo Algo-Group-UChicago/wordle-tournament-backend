@@ -20,9 +20,6 @@ const (
 	ActiveRunTTL        = 10 * time.Minute
 )
 
-// The end handler still uses GameState until it moves to Tournament.End.
-type GameState = wordle.Game
-
 // createDefaultGameStates selects unique answers from the corpus.
 func createDefaultGameStates() []wordle.Game {
 	possibleAnswersMap := corpus.GetGradingAnswerKey()
@@ -71,14 +68,10 @@ func (s *Store) PutDefaultActiveRun(teamID, runID string) error {
 	return s.PutActiveRun(&item)
 }
 
-func (s *Store) GetActiveRun(teamID, runID string) (*wordle.Run, error) {
-	return GetActiveRun(teamID, runID)
-}
-
 // GetActiveRun queries the ActiveRuns table by team_id and run_id to retrieve
 // a wordle.Run. If the item is found, returns a pointer to the item and nil error.
 // If the item is not found in the database, returns a nil pointer and an error.
-func GetActiveRun(teamID, runID string) (*wordle.Run, error) {
+func (s *Store) GetActiveRun(teamID, runID string) (*wordle.Run, error) {
 	ctx := context.Background()
 
 	client := getDynamoClient()
@@ -137,7 +130,7 @@ func (s *Store) PutActiveRun(activeRun *wordle.Run) error {
 
 // RemoveActiveRun deletes an ActiveRuns item from DynamoDB by team_id and run_id.
 // Returns an error if the key marshaling or DeleteItem operation fails.
-func RemoveActiveRun(teamID, runID string) error {
+func (s *Store) RemoveActiveRun(teamID, runID string) error {
 	ctx := context.Background()
 
 	client := getDynamoClient()

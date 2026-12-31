@@ -34,7 +34,7 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) setupRoutes() {
 	s.mux.HandleFunc("/health", handlers.HealthHandler())
 	s.mux.HandleFunc("/api/start", s.postStart)
-	s.mux.HandleFunc("/api/end", handlers.EndHandler())
+	s.mux.HandleFunc("/api/end", s.postEnd)
 	s.mux.HandleFunc("/api/guesses", s.postGuesses)
 
 	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -131,6 +131,60 @@ func (s *Server) postGuesses(w http.ResponseWriter, r *http.Request) {
 
 	response := GuessesResponse{
 		Hints: hints,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(response)
+}
+
+type EndRequest struct {
+	TeamID string `json:"team_id"`
+	RunID  string `json:"run_id"`
+}
+
+type EndResponse struct {
+	Score          float64 `json:"score"`
+	AverageGuesses float64 `json:"average_guesses"`
+	Solved         bool    `json:"solved"`
+}
+
+func (s *Server) postEnd(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "HTTP Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req EndRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid json body", http.StatusBadRequest)
+		return
+	}
+
+	if req.TeamID == "" {
+		http.Error(w, "team_id cannot be empty", http.StatusBadRequest)
+		return
+	}
+
+	if req.RunID == "" {
+		http.Error(w, "run_id cannot be empty", http.StatusBadRequest)
+		return
+	}
+
+	result, err := s.tournament.End(req.TeamID, req.RunID)
+	if err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, wordle.ErrRunNotFound) {
+			status = http.StatusBadRequest
+		}
+		http.Error(w, err.Error(), status)
+		return
+	}
+
+	response := EndResponse{
+		Score:          result.Score,
+		AverageGuesses: result.AverageGuesses,
+		Solved:         result.Solved,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
