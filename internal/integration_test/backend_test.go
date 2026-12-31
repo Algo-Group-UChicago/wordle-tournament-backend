@@ -14,7 +14,6 @@ import (
 	"testing"
 
 	server "wordle-tournament-backend/internal"
-	"wordle-tournament-backend/internal/common"
 	"wordle-tournament-backend/internal/config"
 	"wordle-tournament-backend/internal/storage"
 	"wordle-tournament-backend/internal/wordle"
@@ -83,8 +82,8 @@ func TestIntegrationInstantSolve(t *testing.T) {
 		t.Fatalf("Failed to get active run: %v", err)
 	}
 
-	if len(activeRun.Games) != common.NumTargetWords {
-		t.Fatalf("Expected %d games, got %d", common.NumTargetWords, len(activeRun.Games))
+	if len(activeRun.Games) != wordle.NumTargetWords {
+		t.Fatalf("Expected %d games, got %d", wordle.NumTargetWords, len(activeRun.Games))
 	}
 
 	// Verify all games are initially unsolved with 0 guesses and valid answers
@@ -101,7 +100,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 	}
 
 	// Step 3: Build guesses array using the actual answers from each game
-	guesses := make([]string, common.NumTargetWords)
+	guesses := make([]string, wordle.NumTargetWords)
 	for i := range activeRun.Games {
 		guesses[i] = activeRun.Games[i].Answer
 	}
@@ -134,8 +133,8 @@ func TestIntegrationInstantSolve(t *testing.T) {
 		t.Fatalf("Failed to decode guesses response: %v", err)
 	}
 
-	if len(guessesResponse.Hints) != common.NumTargetWords {
-		t.Fatalf("Expected %d hints, got %d", common.NumTargetWords, len(guessesResponse.Hints))
+	if len(guessesResponse.Hints) != wordle.NumTargetWords {
+		t.Fatalf("Expected %d hints, got %d", wordle.NumTargetWords, len(guessesResponse.Hints))
 	}
 
 	// Step 5: Verify the response contains hints for all games, and all hints are "OOOOO" (all correct)
@@ -151,8 +150,8 @@ func TestIntegrationInstantSolve(t *testing.T) {
 		t.Fatalf("Failed to get active run after guesses: %v", err)
 	}
 
-	if len(activeRunAfter.Games) != common.NumTargetWords {
-		t.Fatalf("Expected %d games after guesses, got %d", common.NumTargetWords, len(activeRunAfter.Games))
+	if len(activeRunAfter.Games) != wordle.NumTargetWords {
+		t.Fatalf("Expected %d games after guesses, got %d", wordle.NumTargetWords, len(activeRunAfter.Games))
 	}
 
 	allSolved := true
@@ -248,7 +247,7 @@ func TestIntegrationInstantSolve(t *testing.T) {
 		t.Fatalf("Expected 'expired or not found' error, got: %v", err)
 	}
 
-	t.Logf("Successfully processed all %d words", common.NumTargetWords)
+	t.Logf("Successfully processed all %d words", wordle.NumTargetWords)
 }
 
 // TestIntegrationEndBeforeAllSolved tests calling POST /api/end before all games are solved.
@@ -286,10 +285,10 @@ func TestIntegrationEndBeforeAllSolved(t *testing.T) {
 	runID := startResponse.RunID
 
 	// Step 2: Submit incorrect guesses for some games via POST /api/guesses (not solving all games)
-	guesses := make([]string, common.NumTargetWords)
+	guesses := make([]string, wordle.NumTargetWords)
 	guesses[0] = "crane" // Wrong guess for game 0
-	for i := 1; i < common.NumTargetWords; i++ {
-		guesses[i] = common.DummyGuess
+	for i := 1; i < wordle.NumTargetWords; i++ {
+		guesses[i] = wordle.DummyGuess
 	}
 
 	guessesReq := server.GuessesRequest{
@@ -414,7 +413,7 @@ func TestIntegrationEndCalledTwice(t *testing.T) {
 		t.Fatalf("Failed to get active run: %v", err)
 	}
 
-	guesses := make([]string, common.NumTargetWords)
+	guesses := make([]string, wordle.NumTargetWords)
 	for i := range activeRun.Games {
 		guesses[i] = activeRun.Games[i].Answer
 	}
@@ -520,7 +519,7 @@ func TestIntegrationGuessesAfterEnd(t *testing.T) {
 		t.Fatalf("Failed to get active run: %v", err)
 	}
 
-	guesses := make([]string, common.NumTargetWords)
+	guesses := make([]string, wordle.NumTargetWords)
 	for i := range activeRun.Games {
 		guesses[i] = activeRun.Games[i].Answer
 	}
@@ -617,7 +616,7 @@ func TestIntegrationGuessesArrayLengthMismatch(t *testing.T) {
 	runID := startResponse.RunID
 
 	// Step 2: Attempt to submit guesses array with wrong length (too few guesses) via POST /api/guesses
-	guesses := make([]string, common.NumTargetWords-1) // One less than required
+	guesses := make([]string, wordle.NumTargetWords-1) // One less than required
 	for i := range guesses {
 		guesses[i] = "crane"
 	}
@@ -687,12 +686,12 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 	}
 
 	// Step 2: Submit incorrect guesses for first 3 games
-	guesses := make([]string, common.NumTargetWords)
+	guesses := make([]string, wordle.NumTargetWords)
 	guesses[0] = "crane" // Wrong guess for game 0
 	guesses[1] = "house" // Wrong guess for game 1
 	guesses[2] = "table" // Wrong guess for game 2
-	for i := 3; i < common.NumTargetWords; i++ {
-		guesses[i] = common.DummyGuess
+	for i := 3; i < wordle.NumTargetWords; i++ {
+		guesses[i] = wordle.DummyGuess
 	}
 
 	guessesReq := server.GuessesRequest{
@@ -799,8 +798,8 @@ func TestIntegrationMultipleGuessRounds(t *testing.T) {
 	}
 
 	// Step 5: Submit another round - already-solved games should use DummyGuess (as middleware would)
-	guesses[0] = common.DummyGuess // Middleware sends DummyGuess for already-solved game 0
-	guesses[1] = common.DummyGuess // Middleware sends DummyGuess for already-solved game 1
+	guesses[0] = wordle.DummyGuess // Middleware sends DummyGuess for already-solved game 0
+	guesses[1] = wordle.DummyGuess // Middleware sends DummyGuess for already-solved game 1
 	// Games 3+ continue using DummyGuess (once DummyGuess is used, it's always used)
 
 	guessesBody, _ = json.Marshal(guessesReq)

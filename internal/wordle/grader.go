@@ -1,10 +1,6 @@
 package wordle
 
-import (
-	"strings"
-
-	"wordle-tournament-backend/internal/common"
-)
+import "strings"
 
 // GradeGuesses takes two lists of guesses and answers and returns an array of hints.
 // Each hint is a 5-character string where:
@@ -20,8 +16,8 @@ func GradeGuesses(guesses, answers []string) []string {
 
 	hints := make([]string, len(guesses))
 	for i := 0; i < len(guesses); i++ {
-		if guesses[i] == common.DummyGuess {
-			hints[i] = strings.Repeat("O", common.WordLength)
+		if guesses[i] == DummyGuess {
+			hints[i] = strings.Repeat("O", WordLength)
 		} else {
 			hints[i] = gradeGuessLogical(guesses[i], answers[i])
 		}
@@ -39,7 +35,7 @@ func gradeGuessLogical(guess, answer string) string {
 	answerRunes := []rune(answer)
 
 	// Mark correctly placed characters
-	for i := 0; i < common.WordLength; i++ {
+	for i := 0; i < WordLength; i++ {
 		if guessRunes[i] == answerRunes[i] {
 			hint[i] = 'O'
 			tryRemoveFirst(&remainingChars, guessRunes[i])
@@ -47,7 +43,7 @@ func gradeGuessLogical(guess, answer string) string {
 	}
 
 	// Mark misplaced characters
-	for i := 0; i < common.WordLength; i++ {
+	for i := 0; i < WordLength; i++ {
 		if hint[i] == 'X' {
 			if tryRemoveFirst(&remainingChars, guessRunes[i]) {
 				hint[i] = '~'

@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"wordle-tournament-backend/internal/common"
 	"wordle-tournament-backend/internal/wordle/corpus"
 )
 
@@ -42,8 +41,8 @@ func newRun(teamID, runID string, randomSeed *int64) *Run {
 	}
 	rng := rand.New(rand.NewSource(seed))
 	selected := make(map[string]bool)
-	games := make([]Game, 0, common.NumTargetWords)
-	for len(games) < common.NumTargetWords {
+	games := make([]Game, 0, NumTargetWords)
+	for len(games) < NumTargetWords {
 		answer := words[rng.Intn(len(words))]
 		if !selected[answer] {
 			selected[answer] = true
@@ -65,11 +64,11 @@ func (r *Run) applyGuesses(guesses []string) []string {
 		answers[i] = r.Games[i].Answer
 	}
 	hints := GradeGuesses(guesses, answers)
-	correct := strings.Repeat("O", common.WordLength)
+	correct := strings.Repeat("O", WordLength)
 	for i, hint := range hints {
 		game := &r.Games[i]
 		// The middleware uses DummyGuess for solved games, including in the first round.
-		if !game.Solved && guesses[i] != common.DummyGuess {
+		if !game.Solved && guesses[i] != DummyGuess {
 			game.NumGuesses++
 		}
 		if hint == correct {
@@ -98,7 +97,7 @@ func (r *Run) result() Result {
 		weights += weight
 	}
 
-	result := Result{Solved: true, AverageGuesses: guesses / float64(common.NumTargetWords)}
+	result := Result{Solved: true, AverageGuesses: guesses / float64(NumTargetWords)}
 	if len(r.Games) > 0 {
 		result.Score = weightedGuesses / weights
 	}

@@ -1,29 +1,30 @@
-package corpus
+package corpus_test
 
 import (
 	"testing"
 
-	"wordle-tournament-backend/internal/common"
+	"wordle-tournament-backend/internal/wordle"
+	"wordle-tournament-backend/internal/wordle/corpus"
 )
 
 func TestCorpusLoads(t *testing.T) {
-	corpus := GetCorpus()
+	words := corpus.GetCorpus()
 
-	if len(corpus) == 0 {
+	if len(words) == 0 {
 		t.Error("Corpus should not be empty")
 	}
 
-	if len(corpus) <= 1000 {
-		t.Errorf("Corpus should have many words, got %d", len(corpus))
+	if len(words) <= 1000 {
+		t.Errorf("Corpus should have many words, got %d", len(words))
 	}
 }
 
 func TestAllWordsCorrectLength(t *testing.T) {
-	corpus := GetCorpus()
+	words := corpus.GetCorpus()
 
-	for word := range corpus {
-		if len(word) != common.WordLength {
-			t.Errorf("Word '%s' is not %d letters", word, common.WordLength)
+	for word := range words {
+		if len(word) != wordle.WordLength {
+			t.Errorf("Word '%s' is not %d letters", word, wordle.WordLength)
 		}
 	}
 }
@@ -41,7 +42,7 @@ func TestIsValidWord(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.word, func(t *testing.T) {
-			result := IsValidWord(tt.word)
+			result := corpus.IsValidWord(tt.word)
 			if result != tt.valid {
 				t.Errorf("IsValidWord(%q) = %v, want %v", tt.word, result, tt.valid)
 			}
@@ -51,11 +52,11 @@ func TestIsValidWord(t *testing.T) {
 
 func TestCaseSensitive(t *testing.T) {
 	// Assuming corpus is lowercase
-	if !IsValidWord("crane") {
+	if !corpus.IsValidWord("crane") {
 		t.Error("Expected 'crane' to be valid")
 	}
 
-	if IsValidWord("CRANE") {
+	if corpus.IsValidWord("CRANE") {
 		t.Error("Expected 'CRANE' to be invalid (case sensitive)")
 	}
 }
