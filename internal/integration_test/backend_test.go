@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	server "wordle-tournament-backend/internal"
 	"wordle-tournament-backend/internal/common"
 	"wordle-tournament-backend/internal/handlers"
-	"wordle-tournament-backend/internal/server"
 	"wordle-tournament-backend/internal/storage"
 )
 
