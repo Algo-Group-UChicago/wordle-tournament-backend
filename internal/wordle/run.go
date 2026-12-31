@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"wordle-tournament-backend/internal/common"
+	"wordle-tournament-backend/internal/wordle/corpus"
 )
 
 var ErrRunNotFound = errors.New("run expired or not found")
@@ -42,4 +43,30 @@ func (r *Run) applyGuesses(guesses []string) []string {
 		}
 	}
 	return hints
+}
+
+// Result contains the weighted score and unweighted average for a finished run.
+type Result struct {
+	Score          float64
+	AverageGuesses float64
+	Solved         bool
+}
+
+func (r *Run) result() Result {
+	var guesses, weightedGuesses, weights float64
+	for _, game := range r.Games {
+		if !game.Solved {
+			return Result{}
+		}
+		weight := corpus.GetWordWeight(game.Answer)
+		guesses += float64(game.NumGuesses)
+		weightedGuesses += weight * float64(game.NumGuesses)
+		weights += weight
+	}
+
+	result := Result{Solved: true, AverageGuesses: guesses / float64(common.NumTargetWords)}
+	if len(r.Games) > 0 {
+		result.Score = weightedGuesses / weights
+	}
+	return result
 }

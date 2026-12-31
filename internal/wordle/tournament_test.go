@@ -2,6 +2,7 @@ package wordle
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -10,10 +11,13 @@ import (
 )
 
 type testStore struct {
-	teamID, runID  string
-	createErr      error
-	run, saved     *Run
-	getErr, putErr error
+	teamID, runID       string
+	createErr           error
+	run, saved          *Run
+	getErr, putErr      error
+	result              Result
+	writes              []string
+	scoreErr, removeErr error
 }
 
 func (s *testStore) PutDefaultActiveRun(teamID, runID string) error {
@@ -29,6 +33,17 @@ func (s *testStore) GetActiveRun(teamID, runID string) (*Run, error) {
 func (s *testStore) PutActiveRun(run *Run) error {
 	s.saved = run
 	return s.putErr
+}
+
+func (s *testStore) AppendScore(teamID, runID string, result Result) error {
+	s.writes = append(s.writes, "score "+teamID+"/"+runID)
+	s.result = result
+	return s.scoreErr
+}
+
+func (s *testStore) RemoveActiveRun(teamID, runID string) error {
+	s.writes = append(s.writes, "remove "+teamID+"/"+runID)
+	return s.removeErr
 }
 
 func TestStart(t *testing.T) {
@@ -101,5 +116,52 @@ func TestSubmitGuessesValidatesBeforeLookup(t *testing.T) {
 	}
 	if _, err := tournament.SubmitGuesses("team", "run", guesses); !errors.Is(err, ErrRunNotFound) || store.saved != nil {
 		t.Fatalf("missing run was saved or returned the wrong error: %v", err)
+	}
+}
+
+func TestEnd(t *testing.T) {
+	const n = common.NumTargetWords
+	run := &Run{Games: make([]Game, n)}
+	for i := range run.Games {
+		run.Games[i] = Game{Answer: "about", Solved: true, NumGuesses: 1}
+	}
+	run.Games[0] = Game{Answer: "other", Solved: true, NumGuesses: 3}
+	store := &testStore{run: run}
+	got, err := NewTournament(store).End("team", "run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The corpus weights "about" at 6 and "other" at 5.
+	want := Result{
+		Score:          float64((n-1)*6+3*5) / float64((n-1)*6+5),
+		AverageGuesses: float64(n+2) / n,
+		Solved:         true,
+	}
+	if got != want || store.result != want {
+		t.Fatalf("returned %+v, saved %+v, want %+v", got, store.result, want)
+	}
+	if !slices.Equal(store.writes, []string{"score team/run", "remove team/run"}) {
+		t.Fatalf("unexpected writes: %v", store.writes)
+	}
+}
+
+func TestEndStopsOnStorageError(t *testing.T) {
+	failure := errors.New("storage failure")
+	for _, tc := range []struct {
+		name   string
+		store  testStore
+		writes []string
+	}{
+		{"lookup", testStore{getErr: failure}, nil},
+		{"score", testStore{scoreErr: failure}, []string{"score team/run"}},
+		{"remove", testStore{removeErr: failure}, []string{"score team/run", "remove team/run"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.store.run = &Run{Games: []Game{{Solved: false}}}
+			_, err := NewTournament(&tc.store).End("team", "run")
+			if !errors.Is(err, failure) || !slices.Equal(tc.store.writes, tc.writes) {
+				t.Fatalf("got writes %v and error %v", tc.store.writes, err)
+			}
+		})
 	}
 }

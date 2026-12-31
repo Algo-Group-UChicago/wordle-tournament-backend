@@ -7,6 +7,8 @@ type Store interface {
 	PutDefaultActiveRun(teamID, runID string) error
 	GetActiveRun(teamID, runID string) (*Run, error)
 	PutActiveRun(run *Run) error
+	AppendScore(teamID, runID string, result Result) error
+	RemoveActiveRun(teamID, runID string) error
 }
 
 // Tournament coordinates Wordle runs across teams.
@@ -44,4 +46,21 @@ func (t *Tournament) SubmitGuesses(teamID, runID string, guesses []string) ([]st
 		return nil, err
 	}
 	return hints, nil
+}
+
+// End records the result before removing the active run.
+func (t *Tournament) End(teamID, runID string) (Result, error) {
+	run, err := t.store.GetActiveRun(teamID, runID)
+	if err != nil {
+		return Result{}, err
+	}
+
+	result := run.result()
+	if err := t.store.AppendScore(teamID, runID, result); err != nil {
+		return Result{}, err
+	}
+	if err := t.store.RemoveActiveRun(teamID, runID); err != nil {
+		return Result{}, err
+	}
+	return result, nil
 }
